@@ -1,132 +1,58 @@
  
-const speakBtn = document.getElementById("speakBtn");
-const stopBtn = document.getElementById("stopBtn");
-const statusText = document.getElementById("status");
-const responseText = document.getElementById("response");
-const voiceStatus = document.getElementById("voiceStatus");
+async function processCommand(command) {
+  const text = command.trim().toLowerCase();
 
-const SpeechRecognition =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
+  if (!text) return;
 
-let recognition;
-let listening = false;
-
-function speak(message) {
-  speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(message);
-
-  speech.lang = "en-IN";
-  speech.rate = 1;
-  speech.pitch = 0.85;
-
-  speech.onend = () => {
-    if (!listening) {
-      statusText.textContent = "SYSTEM ONLINE";
-    }
-  };
-
-  speechSynthesis.speak(speech);
-
-  responseText.textContent = message;
-}
-
-if (SpeechRecognition) {
-  recognition = new SpeechRecognition();
-
-  recognition.lang = "en-IN";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    listening = true;
-
-    statusText.textContent = "LISTENING...";
-    voiceStatus.textContent = "ACTIVE";
-
-    document.body.classList.add("listening");
-  };
-
-  recognition.onresult = (event) => {
-    const command =
-      event.results[0][0].transcript.toLowerCase();
-
-    responseText.textContent = "You said: " + command;
-
-    processCommand(command);
-  };
-
-  recognition.onerror = (event) => {
-    statusText.textContent = "VOICE ERROR";
-    responseText.textContent =
-      "Please allow microphone access and try again.";
-
-    console.error(event.error);
-  };
-
-  recognition.onend = () => {
-    listening = false;
-
-    document.body.classList.remove("listening");
-
-    voiceStatus.textContent = "READY";
-
-    if (statusText.textContent === "LISTENING...") {
-      statusText.textContent = "SYSTEM ONLINE";
-    }
-  };
-
-} else {
-  statusText.textContent = "VOICE NOT SUPPORTED";
-  responseText.textContent =
-    "Please use a browser that supports voice recognition.";
-}
-
-function startListening() {
-  if (!recognition) {
-    speak("Voice recognition is not supported.");
+  // 1. Stop speaking
+  if (
+    text.includes("stop speaking") ||
+    text === "stop"
+  ) {
+    speechSynthesis.cancel();
+    responseText.textContent = "JARVIS stopped.";
+    statusText.textContent = "SYSTEM ONLINE";
     return;
   }
 
-  if (listening) return;
-
-  try {
-    recognition.start();
-  } catch (error) {
-    console.error(error);
-  }
-}
-
-function stopListening() {
-  if (recognition && listening) {
-    recognition.stop();
+  // 2. Open websites
+  if (text.includes("open youtube")) {
+    speak("Opening YouTube.");
+    window.open("https://www.youtube.com", "_blank");
+    return;
   }
 
-  speechSynthesis.cancel();
-
-  listening = false;
-
-  document.body.classList.remove("listening");
-
-  statusText.textContent = "SYSTEM ONLINE";
-  voiceStatus.textContent = "READY";
-}
-
-function processCommand(command) {
-
-  if (
-    command.includes("hello") ||
-    command.includes("hi jarvis")
-  ) {
-    speak("Hello sir. I am ready to assist you.");
+  if (text.includes("open github")) {
+    speak("Opening GitHub.");
+    window.open("https://github.com", "_blank");
+    return;
   }
 
-  else if (command.includes("your name")) {
-    speak("My name is Jarvis, your personal assistant.");
+  if (text.includes("open google")) {
+    speak("Opening Google.");
+    window.open("https://www.google.com", "_blank");
+    return;
   }
 
-  else if (command.includes("time")) {
+  // 3. Search Google
+  if (text.startsWith("search google for ")) {
+    const query = command.slice(
+      "search google for ".length
+    );
+
+    speak("Searching Google for " + query);
+
+    window.open(
+      "https://www.google.com/search?q=" +
+      encodeURIComponent(query),
+      "_blank"
+    );
+
+    return;
+  }
+
+  // 4. Tell the time
+  if (text.includes("time")) {
     const time = new Date().toLocaleTimeString(
       "en-IN",
       {
@@ -136,9 +62,11 @@ function processCommand(command) {
     );
 
     speak("The current time is " + time);
+    return;
   }
 
-  else if (command.includes("date")) {
+  // 5. Tell the date
+  if (text.includes("date")) {
     const date = new Date().toLocaleDateString(
       "en-IN",
       {
@@ -149,50 +77,56 @@ function processCommand(command) {
     );
 
     speak("Today's date is " + date);
+    return;
   }
 
-  else if (command.includes("open youtube")) {
-    speak("Opening YouTube.");
+  // 6. Send all other questions to Gemini
+  await askGemini(command);
+}
+const WORKER_URL = "YOUR-WORKER-URL";
 
-    window.open(
-      "https://www.youtube.com",
-      "_blank"
-    );
-  }
+async function askGemini(question) {
+  try {
+    statusText.textContent = "THINKING...";
+    responseText.textContent = "JARVIS is thinking...";
 
-  else if (command.includes("open google")) {
-    speak("Opening Google.");
+    const result = await fetch(WORKER_URL, {
+      method: "POST",
 
-    window.open(
-      "https://www.google.com",
-      "_blank"
-    );
-  }
+      headers: {
+        "Content-Type": "application/json"
+      },
 
-  else if (command.includes("open github")) {
-    speak("Opening GitHub.");
+      body: JSON.stringify({
+        message: question
+      })
+    });
 
-    window.open(
-      "https://github.com",
-      "_blank"
-    );
-  }
+    if (!result.ok) {
+      throw new Error("AI request failed");
+    }
 
-  else if (command.includes("how are you")) {
-    speak("I am functioning properly. Thank you.");
-  }
+    const data = await result.json();
 
-  else if (command.includes("stop")) {
-    stopListening();
-    speak("Voice assistant stopped.");
-  }
+    const answer =
+      data.reply ||
+      data.response ||
+      data.answer;
 
-  else {
-    speak(
-      "Sorry sir. I do not understand that command yet."
-    );
+    if (!answer) {
+      throw new Error("No answer received");
+    }
+
+    speak(answer);
+
+    statusText.textContent = "SYSTEM ONLINE";
+
+  } catch (error) {
+    console.error(error);
+
+    responseText.textContent =
+      "Sorry sir, I could not connect to my AI brain.";
+
+    statusText.textContent = "AI CONNECTION ERROR";
   }
 }
-
-speakBtn.addEventListener("click", startListening);
-stopBtn.addEventListener("click", stopListening);
