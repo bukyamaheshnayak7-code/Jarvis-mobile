@@ -1,78 +1,198 @@
- export default {
-  async fetch(request, env) {
-    const origin = "https://bukyamaheshnayak7-code.github.io";
+ 
+const speakBtn = document.getElementById("speakBtn");
+const stopBtn = document.getElementById("stopBtn");
+const statusText = document.getElementById("status");
+const responseText = document.getElementById("response");
+const voiceStatus = document.getElementById("voiceStatus");
 
-    const headers = {
-      "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Content-Type": "application/json"
-    };
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
 
-    if (request.method === "OPTIONS") {
-      return new Response(null, { headers });
+let recognition;
+let listening = false;
+
+function speak(message) {
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(message);
+
+  speech.lang = "en-IN";
+  speech.rate = 1;
+  speech.pitch = 0.85;
+
+  speech.onend = () => {
+    if (!listening) {
+      statusText.textContent = "SYSTEM ONLINE";
     }
+  };
 
-    if (request.method !== "POST") {
-      return new Response(
-        JSON.stringify({ error: "Use POST to send a question." }),
-        { status: 405, headers }
-      );
+  speechSynthesis.speak(speech);
+
+  responseText.textContent = message;
+}
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+
+    statusText.textContent = "LISTENING...";
+    voiceStatus.textContent = "ACTIVE";
+
+    document.body.classList.add("listening");
+  };
+
+  recognition.onresult = (event) => {
+    const command =
+      event.results[0][0].transcript.toLowerCase();
+
+    responseText.textContent = "You said: " + command;
+
+    processCommand(command);
+  };
+
+  recognition.onerror = (event) => {
+    statusText.textContent = "VOICE ERROR";
+    responseText.textContent =
+      "Please allow microphone access and try again.";
+
+    console.error(event.error);
+  };
+
+  recognition.onend = () => {
+    listening = false;
+
+    document.body.classList.remove("listening");
+
+    voiceStatus.textContent = "READY";
+
+    if (statusText.textContent === "LISTENING...") {
+      statusText.textContent = "SYSTEM ONLINE";
     }
+  };
 
-    try {
-      const { question } = await request.json();
+} else {
+  statusText.textContent = "VOICE NOT SUPPORTED";
+  responseText.textContent =
+    "Please use a browser that supports voice recognition.";
+}
 
-      if (!question || typeof question !== "string") {
-        return new Response(
-          JSON.stringify({ error: "Please send a question." }),
-          { status: 400, headers }
-        );
-      }
-
-      const response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY
-          },
-          body: JSON.stringify({
-            contents: [{
-              role: "user",
-              parts: [{ text: question }]
-            }]
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        return new Response(
-          JSON.stringify({
-            error: data.error?.message || "Gemini request failed."
-          }),
-          { status: 502, headers }
-        );
-      }
-
-      const answer =
-        data.candidates?.[0]?.content?.parts
-          ?.map(part => part.text || "")
-          .join("") || "I could not generate a response.";
-
-      return new Response(
-        JSON.stringify({ answer }),
-        { headers }
-      );
-
-    } catch (error) {
-      return new Response(
-        JSON.stringify({ error: "Could not connect to Gemini." }),
-        { status: 500, headers }
-      );
-    }
+function startListening() {
+  if (!recognition) {
+    speak("Voice recognition is not supported.");
+    return;
   }
-};
+
+  if (listening) return;
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function stopListening() {
+  if (recognition && listening) {
+    recognition.stop();
+  }
+
+  speechSynthesis.cancel();
+
+  listening = false;
+
+  document.body.classList.remove("listening");
+
+  statusText.textContent = "SYSTEM ONLINE";
+  voiceStatus.textContent = "READY";
+}
+
+function processCommand(command) {
+
+  if (
+    command.includes("hello") ||
+    command.includes("hi jarvis")
+  ) {
+    speak("Hello sir. I am ready to assist you.");
+  }
+
+  else if (command.includes("your name")) {
+    speak("My name is Jarvis, your personal assistant.");
+  }
+
+  else if (command.includes("time")) {
+    const time = new Date().toLocaleTimeString(
+      "en-IN",
+      {
+        hour: "2-digit",
+        minute: "2-digit"
+      }
+    );
+
+    speak("The current time is " + time);
+  }
+
+  else if (command.includes("date")) {
+    const date = new Date().toLocaleDateString(
+      "en-IN",
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }
+    );
+
+    speak("Today's date is " + date);
+  }
+
+  else if (command.includes("open youtube")) {
+    speak("Opening YouTube.");
+
+    window.open(
+      "https://www.youtube.com",
+      "_blank"
+    );
+  }
+
+  else if (command.includes("open google")) {
+    speak("Opening Google.");
+
+    window.open(
+      "https://www.google.com",
+      "_blank"
+    );
+  }
+
+  else if (command.includes("open github")) {
+    speak("Opening GitHub.");
+
+    window.open(
+      "https://github.com",
+      "_blank"
+    );
+  }
+
+  else if (command.includes("how are you")) {
+    speak("I am functioning properly. Thank you.");
+  }
+
+  else if (command.includes("stop")) {
+    stopListening();
+    speak("Voice assistant stopped.");
+  }
+
+  else {
+    speak(
+      "Sorry sir. I do not understand that command yet."
+    );
+  }
+}
+
+speakBtn.addEventListener("click", startListening);
+stopBtn.addEventListener("click", stopListening);
