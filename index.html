@@ -1,31 +1,64 @@
- <!DOCTYPE html>
-<html>
+ 
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J.A.R.V.I.S</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>JARVIS AI Assistant</title>
+
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
+
 <body>
- <header><h1>J.A.R.V.I.S</h1><p>MOBILE EDITION</p></header>
- <div class="core">
- <div class="ring r1"></div>
- <div class="ring r2"></div>
- <div class="center"></div>
- </div>
- <p class="core-text">CORE ACTIVE</p>
- <div class="status">
- <h2>SYSTEM STATUS</h2>
- <div class="row"><span>AI CORE</span><b class="on">● ONLINE</b></div>
- <div class="row"><span>NETWORK</span><b class="on">● ONLINE</b></div>
- <div class="row"><span>VOICE</span><b class="off">○ LOCKED</b></div>
- <div class="row"><span>MEMORY</span><b class="off">○ LOCKED</b></div>
- </div>
- <div class="chat" id="chat"></div>
- <div class="input-area">
- <input id="msg" placeholder="Ask J.A.R.V.I.S...">
- <button id="send">SEND</button>
- </div>
- <script src="script.js"></script>
+
+  <main class="container">
+
+    <header>
+      <p class="subtitle">PERSONAL AI SYSTEM</p>
+      <h1>J.A.R.V.I.S</h1>
+      <p class="description">
+        Just A Rather Very Intelligent System
+      </p>
+    </header>
+
+    <div class="reactor" id="reactor">
+      <div class="reactor-inner">
+        <span>J</span>
+      </div>
+    </div>
+
+    <p id="status">SYSTEM ONLINE</p>
+
+    <div class="response-box">
+      <p class="response-label">JARVIS RESPONSE</p>
+      <p id="response">
+        Hello sir. I am ready to assist you.
+      </p>
+    </div>
+
+    <div class="controls">
+      <button id="speakBtn" class="primary-btn">
+        🎙 Speak to JARVIS
+      </button>
+
+      <button id="stopBtn" class="secondary-btn">
+        Stop
+      </button>
+    </div>
+
+    <p class="hint">
+      Try saying: "Hello Jarvis", "What is the time",
+      "Open YouTube"
+    </p>
+
+    <footer>
+      <span>VOICE SYSTEM</span>
+      <span id="voiceStatus">READY</span>
+    </footer>
+
+  </main>
+
 </body>
 </html>
