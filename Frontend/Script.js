@@ -9,8 +9,11 @@ const SpeechRecognition =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
+const WORKER_URL = "YOUR-WORKER-URL";
+
 let recognition;
 let listening = false;
+let busy = false;
 
 function speak(message) {
   speechSynthesis.cancel();
@@ -28,8 +31,25 @@ function speak(message) {
   };
 
   speechSynthesis.speak(speech);
-
   responseText.textContent = message;
+}
+
+async function askGemini(question) {
+  const response = await fetch(WORKER_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ question })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Gemini connection failed.");
+  }
+
+  return data.answer;
 }
 
 if (SpeechRecognition) {
@@ -41,10 +61,8 @@ if (SpeechRecognition) {
 
   recognition.onstart = () => {
     listening = true;
-
     statusText.textContent = "LISTENING...";
     voiceStatus.textContent = "ACTIVE";
-
     document.body.classList.add("listening");
   };
 
@@ -53,12 +71,12 @@ if (SpeechRecognition) {
       event.results[0][0].transcript.toLowerCase();
 
     responseText.textContent = "You said: " + command;
-
     processCommand(command);
   };
 
   recognition.onerror = (event) => {
     statusText.textContent = "VOICE ERROR";
+
     responseText.textContent =
       "Please allow microphone access and try again.";
 
@@ -69,7 +87,6 @@ if (SpeechRecognition) {
     listening = false;
 
     document.body.classList.remove("listening");
-
     voiceStatus.textContent = "READY";
 
     if (statusText.textContent === "LISTENING...") {
@@ -79,6 +96,7 @@ if (SpeechRecognition) {
 
 } else {
   statusText.textContent = "VOICE NOT SUPPORTED";
+
   responseText.textContent =
     "Please use a browser that supports voice recognition.";
 }
@@ -89,7 +107,7 @@ function startListening() {
     return;
   }
 
-  if (listening) return;
+  if (listening || busy) return;
 
   try {
     recognition.start();
@@ -106,6 +124,7 @@ function stopListening() {
   speechSynthesis.cancel();
 
   listening = false;
+  busy = false;
 
   document.body.classList.remove("listening");
 
@@ -113,12 +132,11 @@ function stopListening() {
   voiceStatus.textContent = "READY";
 }
 
-function processCommand(command) {
+async function processCommand(command) {
+  if (busy) return;
 
-  if (
-    command.includes("hello") ||
-    command.includes("hi jarvis")
-  ) {
+  if (command.includes("hello") ||
+      command.includes("hi jarvis")) {
     speak("Hello sir. I am ready to assist you.");
   }
 
@@ -127,55 +145,37 @@ function processCommand(command) {
   }
 
   else if (command.includes("time")) {
-    const time = new Date().toLocaleTimeString(
-      "en-IN",
-      {
-        hour: "2-digit",
-        minute: "2-digit"
-      }
-    );
+    const time = new Date().toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
 
     speak("The current time is " + time);
   }
 
   else if (command.includes("date")) {
-    const date = new Date().toLocaleDateString(
-      "en-IN",
-      {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      }
-    );
+    const date = new Date().toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
 
     speak("Today's date is " + date);
   }
 
   else if (command.includes("open youtube")) {
     speak("Opening YouTube.");
-
-    window.open(
-      "https://www.youtube.com",
-      "_blank"
-    );
+    window.open("https://www.youtube.com", "_blank");
   }
 
   else if (command.includes("open google")) {
     speak("Opening Google.");
-
-    window.open(
-      "https://www.google.com",
-      "_blank"
-    );
+    window.open("https://www.google.com", "_blank");
   }
 
   else if (command.includes("open github")) {
     speak("Opening GitHub.");
-
-    window.open(
-      "https://github.com",
-      "_blank"
-    );
+    window.open("https://github.com", "_blank");
   }
 
   else if (command.includes("how are you")) {
@@ -188,9 +188,27 @@ function processCommand(command) {
   }
 
   else {
-    speak(
-      "Sorry sir. I do not understand that command yet."
-    );
+    busy = true;
+    statusText.textContent = "GEMINI THINKING...";
+
+    responseText.textContent =
+      "JARVIS is thinking...";
+
+    try {
+      const answer = await askGemini(command);
+      speak(answer);
+
+    } catch (error) {
+      console.error(error);
+
+      speak(
+        "Sorry sir. I could not connect to my AI brain."
+      );
+
+    } finally {
+      busy = false;
+      statusText.textContent = "SYSTEM ONLINE";
+    }
   }
 }
 
